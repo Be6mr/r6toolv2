@@ -1,0 +1,169 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="theme-color" content="#101114">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<meta name="apple-mobile-web-app-title" content="R6Tool">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon.png">
+<link rel="apple-touch-icon" href="icon.png">
+<title>R6Tool - Main Version</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;padding:max(16px,env(safe-area-inset-top)) 16px max(16px,env(safe-area-inset-bottom));background:#101114;color:#f4f4f5;font-family:Arial,sans-serif;touch-action:manipulation}
+.app{max-width:520px;margin:auto}
+h1{margin:4px 0;font-size:28px}
+.sub{color:#999;font-size:12px;margin-bottom:18px}
+.tabs{display:flex;gap:7px;margin-bottom:18px}
+button,select{background:#25262c;color:white;border:1px solid #414249;border-radius:9px;padding:12px;font-size:14px}
+button{cursor:pointer}
+.tabs button{flex:1}
+button.active{background:#e5e5e5;color:#111}
+.panel{background:#191a20;border:1px solid #34353c;border-radius:13px;padding:15px;margin-bottom:12px}
+h2{font-size:19px;margin:4px 0 15px}
+h3{font-size:15px;margin:15px 0 8px}
+label{display:block;color:#aaa;font-size:12px;margin:13px 0 6px}
+select{width:100%;font-size:16px}
+input[type=range]{width:100%;accent-color:#ddd}
+.value{float:right;color:white;font-weight:bold}
+.option{display:flex;gap:12px;flex-wrap:wrap}
+.option label{margin:5px 0}
+.wide{width:100%;margin-top:15px}
+.result{background:#272830;padding:13px;border-radius:9px;margin-top:12px}
+.hidden{display:none}
+.operator{border:1px solid #3b3c43;border-radius:9px;padding:12px;margin:9px 0}
+</style>
+</head>
+<body>
+<div class="app">
+<h1>R6Tool</h1>
+<div class="sub">MAIN VERSION · RANKED TESTING</div>
+<div class="tabs">
+<button class="active" onclick="tab('kbm',this)">KBM V2</button>
+<button onclick="tab('controller',this)">Controller V2</button>
+<button onclick="tab('maps',this)">Maps</button>
+</div>
+
+<section id="kbm">
+<div class="panel"><h2>Keyboard & Mouse V2</h2><h3>FOV: 90</h3><label>DPI</label><div class="option" id="dpi"></div><div id="kbmSliders"></div></div>
+<div class="panel"><h2>Aim Test</h2><div id="kbmTest"></div>
+<button class="wide" onclick="analyzeKBM()">Analyze My Aim</button><div id="kbmResult" class="result hidden"></div></div>
+</section>
+
+<section id="controller" class="hidden">
+<div class="panel"><h2>Controller V2</h2><h3>FOV: 84</h3><div id="controllerSliders"></div>
+<label>Response Curve</label><select id="curve"><option>Classic</option><option>Updated</option></select></div>
+<div class="panel"><h2>Controller Aim Test</h2><div id="conTest"></div>
+<button class="wide" onclick="analyzeController()">Analyze Controller Aim</button><div id="controllerResult" class="result hidden"></div></div>
+</section>
+
+<section id="maps" class="hidden">
+<div class="panel"><h2>Map & Operator Finder</h2>
+<label>Map</label><select id="map" onchange="updateMaps()"></select>
+<label>Side</label><select id="side" onchange="updateMaps()"><option>Attack</option><option>Defense</option></select>
+<label>Queue</label><select id="queue" onchange="updateMaps()"><option>Solo Queue</option><option>With Squad</option></select></div>
+<div class="panel"><h2>Recommended Operators</h2><div id="operators"></div></div>
+<div class="panel"><h2>Suggested Bans</h2><div id="bans"></div></div>
+</section>
+</div>
+
+<script>
+const $=id=>document.getElementById(id);
+const opts=(list,chosen)=>list.map(o=>`<option${o===chosen?" selected":""}>${o}</option>`).join("");
+const add=(box,html)=>$(box).insertAdjacentHTML("beforeend",html);
+
+function tab(id,button){
+ document.querySelectorAll("section").forEach(s=>s.classList.add("hidden"));
+ $(id).classList.remove("hidden");
+ document.querySelectorAll(".tabs button").forEach(b=>b.classList.remove("active"));
+ button.classList.add("active");
+}
+
+$("dpi").innerHTML=[400,800,1800,3600].map(d=>`<label><input type="radio" name="dpi" value="${d}"${d===800?" checked":""}> ${d}</label>`).join("");
+
+// IDs include the section name so KBM and controller values stay separate
+function makeSlider(box,name,value,min,max){
+ const id=box+name;
+ add(box,`<label>${name}<span class="value" id="${id}">${value}</span></label><input type="range" min="${min}" max="${max}" value="${value}" oninput="$('${id}').textContent=this.value">`);
+}
+[["Horizontal",12,1,100],["Vertical",12,1,100],["ADS 1.0x",35,1,100],["ADS 2.5x",55,1,100]].forEach(x=>makeSlider("kbmSliders",...x));
+[["Horizontal",90,1,100],["Vertical",35,1,100],["ADS 1.0x",27,1,100],["ADS 2.5x",42,1,100],["Deadzone",5,0,20]].forEach(x=>makeSlider("controllerSliders",...x));
+
+const makeSelect=(box,id,name,list,chosen)=>add(box,`<label>${name}</label><select id="${id}">${opts(list,chosen)}</select>`);
+makeSelect("kbmTest","flick","Flicks",["Too slow","Accurate","Too fast"],"Accurate");
+makeSelect("kbmTest","tracking","Tracking",["Difficult","Comfortable","Too fast"],"Comfortable");
+makeSelect("kbmTest","recoil","Recoil",["Unstable","Stable"],"Unstable");
+makeSelect("kbmTest","feel","Overall feel",["Too slow","Just right","Too fast"],"Just right");
+makeSelect("conTest","cflick","Flicks",["Too slow","Comfortable","Too fast"],"Comfortable");
+makeSelect("conTest","ctracking","Tracking",["Difficult","Comfortable","Too fast"],"Comfortable");
+makeSelect("conTest","crecoil","Recoil",["Unstable","Stable"],"Stable");
+
+function analyzeKBM(){
+ const f={"Too slow":1,"Too fast":-1}[$("flick").value]||0;
+ showResult("kbmResult","kbmSliders",{Horizontal:f,Vertical:$("recoil").value==="Unstable"?-1:0,"ADS 1.0x":2*f,"ADS 2.5x":2*f});
+}
+function analyzeController(){
+ const f={"Too slow":3,"Too fast":-3}[$("cflick").value]||0;
+ const t=$("ctracking").value==="Comfortable"?0:-2;
+ showResult("controllerResult","controllerSliders",{Horizontal:f,Vertical:$("crecoil").value==="Unstable"?-2:0,"ADS 1.0x":t,"ADS 2.5x":t});
+}
+function showResult(id,box,changes){
+ let html="<h3>Recommended Starting Settings</h3>";
+ for(const key in changes){
+  const n=Number($(box+key).textContent)+changes[key];
+  html+=`<p>${key}: <b>${Math.max(1,Math.min(100,n))}</b></p>`;
+ }
+ $(id).innerHTML=html;
+ $(id).classList.remove("hidden");
+}
+
+// attackers | defenders | bans when attacking | bans when defending
+const maps={
+"Bank":"Ace,Buck,Dokkaebi|Mira,Azami,Mute|Kaid,Mira,Maestro|Thatcher,Ace,Dokkaebi",
+"Border":"Thermite,Nomad,Gridlock|Azami,Lesion,Mute|Kaid,Mira,Warden|Thatcher,Ace,Ying",
+"Chalet":"Ace,Nomad,Buck|Azami,Wamai,Mute|Kaid,Mira,Castle|Thatcher,Ace,Dokkaebi",
+"Clubhouse":"Ace,Maverick,Buck|Azami,Mute,Smoke|Kaid,Mira,Bandit|Thatcher,Ace,Hibana",
+"Consulate":"Dokkaebi,Nomad,Ace|Azami,Lesion,Mute|Kaid,Mira,Castle|Thatcher,Ace,Dokkaebi",
+"Coastline":"Nomad,Ace,Buck|Azami,Mute,Lesion|Kaid,Mira,Maestro|Thatcher,Ace,Ying",
+"Emerald Plains":"Nomad,Iana,Ace|Azami,Lesion,Wamai|Kaid,Mira,Warden|Thatcher,Ace,Ying",
+"Fortress":"Zofia,Nomad,Ace|Azami,Lesion,Smoke|Kaid,Mira,Castle|Thatcher,Ace,Dokkaebi",
+"Kafe":"Nomad,Buck,Ace|Azami,Wamai,Mute|Kaid,Mira,Maestro|Thatcher,Ace,Ying",
+"Kanal":"Nomad,Ace,Dokkaebi|Azami,Mute,Lesion|Kaid,Mira,Bandit|Thatcher,Ace,Dokkaebi",
+"Lair":"Ace,Buck,Gridlock|Azami,Mute,Wamai|Kaid,Mira,Maestro|Thatcher,Ace,Ying",
+"Nighthaven Labs":"Dokkaebi,Nomad,Ace|Azami,Mute,Wamai|Kaid,Mira,Warden|Thatcher,Ace,Dokkaebi",
+"Oregon":"Ace,Iana,Nomad|Smoke,Mute,Azami|Kaid,Mira,Maestro|Thatcher,Ace,Dokkaebi",
+"Outback":"Nomad,Gridlock,Ace|Azami,Lesion,Mute|Kaid,Mira,Castle|Thatcher,Ace,Ying",
+"Skyscraper":"Nomad,Iana,Zofia|Azami,Wamai,Lesion|Kaid,Mira,Castle|Thatcher,Ace,Dokkaebi",
+"Theme Park":"Ace,Nomad,Gridlock|Azami,Mute,Smoke|Kaid,Mira,Maestro|Thatcher,Ace,Ying",
+"Villa":"Buck,Nomad,Ace|Azami,Mute,Wamai|Kaid,Mira,Maestro|Thatcher,Ace,Dokkaebi"
+};
+const weapons={
+Nomad:["ARX200","AK-74M"],Ace:["AK-12"],Dokkaebi:["Mk 14 EBR"],Buck:["C8-SFW","CAMRS"],Iana:["G36C","ARX200"],
+Zofia:["M762","LMG-E"],Thermite:["556XI"],Maverick:["M4"],Gridlock:["F90","M249"],Thatcher:["AR33","L85A2"],
+Azami:["9x19VSN","ACS12"],Mute:["MP5K","M590A1"],Smoke:["FMG-9","M590A1"],Lesion:["T-5 SMG","SIX12"],
+Wamai:["MP5K","AUG A2"],Maestro:["ALDA 5.56"],Mira:["Vector .45 ACP","ITA12L"],Kaid:["AUG A3","TCSG12"],
+Bandit:["MP7"],Castle:["UMP45"],Warden:["MPX"],Ying:["T-95 LSW"],Hibana:["TYPE-89"]
+};
+
+$("map").innerHTML=opts(Object.keys(maps),"Coastline");
+
+function updateMaps(){
+ const data=maps[$("map").value].split("|").map(x=>x.split(","));
+ const attacking=$("side").value==="Attack";
+ let ops=data[attacking?0:1];
+ if($("queue").value==="With Squad")ops=[ops[1],ops[0],ops[2]];
+ $("operators").innerHTML=ops.map((op,i)=>`<div class="operator"><b>${i+1}. ${op}</b><label>Primary weapon</label><select id="weapon${i}" onchange="attachments(${i})">${opts(weapons[op]||["Primary weapon"])}</select><div id="attachments${i}"></div></div>`).join("");
+ $("bans").innerHTML=data[attacking?2:3].map((b,i)=>`<p>${i+1}. <b>${b}</b></p>`).join("");
+ ops.forEach((_,i)=>attachments(i));
+}
+function attachments(i){
+ $("attachments"+i).innerHTML=`<div class="result"><b>${$("weapon"+i).value} Recommended Attachments</b><p>Optic: Holo A or supported 2.5x</p><p>Barrel: Flash Hider</p><p>Grip: Vertical Grip if supported</p><p>Laser: Off</p></div>`;
+}
+updateMaps();
+</script>
+</body>
+</html>
